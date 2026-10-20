@@ -40,8 +40,25 @@ Create the key in SecurityFlow under **Settings → Ingestion API Keys** (type *
 | `securityflow-url` | yes | | Base URL of your SecurityFlow instance |
 | `api-key` | yes | | Ingestion API key (`ingest:sarif` scope) |
 | `categories` | no | `sast,sca,secret` | Scans to run |
+| `sarif-files` | no | | Send SARIF files you already produce instead of scanning (one `<file>:<category>` per line; categories `sast`, `sca`, `secret`, `dast`, `cspm`, `iac`). No scanner runs and `categories` is ignored |
 | `scan-mode` | no | `full` | `full` closes findings that disappeared (default branch only); `partial` only adds |
 | `wait` | no | `true` | Fail the step if SecurityFlow fails to process the results |
+
+### Already have your own security pipeline?
+
+Keep your scanners and send their results. Each entry is `<file>:<category>`; several files of the same category are fine:
+
+```yaml
+      - uses: fftechbr/securityflow-actions@v1
+        with:
+          securityflow-url: ${{ vars.SF_URL }}
+          api-key: ${{ secrets.SF_API_KEY }}
+          sarif-files: |
+            semgrep.sarif:sast
+            trivy-sca.sarif:sca
+            trivy-iac.sarif:iac
+            gitleaks.sarif:secret
+```
 
 Pull request runs are accepted and recorded but do not change the official findings.
 

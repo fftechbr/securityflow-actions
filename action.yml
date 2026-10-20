@@ -13,9 +13,15 @@ inputs:
     description: SecurityFlow ingestion API key with the ingest:sarif scope. Store it as a secret.
     required: true
   categories:
-    description: Comma-separated list of scans to run (sast, sca, secret).
+    description: Comma-separated list of scans to run (sast, sca, secret). Ignored when sarif-files is set.
     required: false
     default: sast,sca,secret
+  sarif-files:
+    description: |
+      Send SARIF files you already produce instead of running the built-in scanners. One entry per line, as
+      <file>:<category> (categories: sast, sca, secret, dast, cspm, iac). When set, no scanner runs and `categories` is ignored.
+    required: false
+    default: ""
   scan-mode:
     description: "full closes findings that disappeared (default branch only); partial only adds."
     required: false
@@ -32,5 +38,6 @@ runs:
     SF_URL: ${{ inputs.securityflow-url }}
     SF_API_KEY: ${{ inputs.api-key }}
     SF_CATEGORIES: ${{ inputs.categories }}
+    SF_SARIF_FILES: ${{ inputs.sarif-files }}
     SF_SCAN_MODE: ${{ inputs.scan-mode }}
     SF_WAIT: ${{ inputs.wait }}
