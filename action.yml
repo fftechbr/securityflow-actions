@@ -19,7 +19,9 @@ inputs:
   sarif-files:
     description: |
       Send SARIF files you already produce instead of running the built-in scanners. One entry per line, as
-      <file>:<category> (categories: sast, sca, secret, dast, cspm, iac). When set, no scanner runs and `categories` is ignored.
+      <file>:<category>[:<stream>] (categories: sast, sca, secret, dast, cspm, iac). The optional stream keeps two outputs of the
+      same tool and category apart (e.g. trivy-container.sarif:sca:container), so a full scan of one never closes the other's findings.
+      When set, no scanner runs and `categories` is ignored.
     required: false
     default: ""
   scan-mode:
@@ -30,6 +32,20 @@ inputs:
     description: Wait for SecurityFlow to finish processing and fail the step if it fails.
     required: false
     default: "true"
+  fail-on:
+    description: |
+      Fail the step when this run leaves findings at this severity or above: none (default, never blocks), critical, high,
+      medium or low. The count comes from SecurityFlow. On the default branch it counts OPEN findings seen in this run (false
+      positives, acknowledged, resolved and accepted risks do not count). On a pull request it counts only NEW findings, compared
+      with the default branch; nothing from the PR is stored. Needs `wait: true`.
+    required: false
+    default: none
+  default-branch:
+    description: |
+      Default branch of the repository. Detected automatically from the GitHub event (the repository's default branch); set it
+      only to override. Only this branch changes the official state; fail-on compares other branches with it.
+    required: false
+    default: ""
 
 runs:
   using: docker
@@ -41,3 +57,5 @@ runs:
     SF_SARIF_FILES: ${{ inputs.sarif-files }}
     SF_SCAN_MODE: ${{ inputs.scan-mode }}
     SF_WAIT: ${{ inputs.wait }}
+    SF_FAIL_ON: ${{ inputs.fail-on }}
+    SF_DEFAULT_BRANCH: ${{ inputs.default-branch }}

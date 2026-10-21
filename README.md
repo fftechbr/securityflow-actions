@@ -41,6 +41,8 @@ Create the key in SecurityFlow under **Settings → Ingestion API Keys** (type *
 | `api-key` | yes | | Ingestion API key (`ingest:sarif` scope) |
 | `categories` | no | `sast,sca,secret` | Scans to run |
 | `sarif-files` | no | | Send SARIF files you already produce instead of scanning (one `<file>:<category>` per line; categories `sast`, `sca`, `secret`, `dast`, `cspm`, `iac`). No scanner runs and `categories` is ignored |
+| `fail-on` | no | `none` | Fail the job when this run leaves findings at this severity or above (`critical`, `high`, `medium`, `low`; `none` never blocks). On the default branch it counts **open** findings seen in the run; on a pull request it counts only **new** findings (compared with the default branch, nothing from the PR is stored). Needs `wait: true` |
+| `default-branch` | no | auto | Default branch of the repository. Detected from the GitHub event; set it only to override |
 | `scan-mode` | no | `full` | `full` closes findings that disappeared (default branch only); `partial` only adds |
 | `wait` | no | `true` | Fail the step if SecurityFlow fails to process the results |
 
@@ -59,6 +61,8 @@ Keep your scanners and send their results. Each entry is `<file>:<category>`; se
             trivy-iac.sarif:iac
             gitleaks.sarif:secret
 ```
+
+If you send two outputs of the same tool in the same category (for example `trivy fs` and `trivy image`, both `sca`), give each one a stream so they never close each other's findings: `trivy-container.sarif:sca:container`. Your files are not modified; the stream is added to what is sent.
 
 Pull request runs are accepted and recorded but do not change the official findings.
 
