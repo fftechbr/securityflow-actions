@@ -43,6 +43,8 @@ Create the key in SecurityFlow under **Settings → Ingestion API Keys** (type *
 | `sarif-files` | no | | Send SARIF files you already produce instead of scanning (one `<file>:<category>` per line; categories `sast`, `sca`, `secret`, `dast`, `cspm`, `iac`). No scanner runs and `categories` is ignored |
 | `fail-on` | no | `none` | Fail the job when this run leaves findings at this severity or above (`critical`, `high`, `medium`, `low`; `none` never blocks). On the default branch it counts **open** findings seen in the run; on a pull request it counts only **new** findings (compared with the default branch, nothing from the PR is stored). Needs `wait: true` |
 | `default-branch` | no | auto | Default branch of the repository. Detected from the GitHub event; set it only to override |
+| `manifest` | no | `auto` | Sends the repository manifest (`.securityflow.yml` / `.yaml`: tier, team, tags, `internet_facing`) found in the checkout, together with the result, **only on a default-branch run** (never on a pull request or another branch). SecurityFlow learns it without any git credential. `off` disables it; a problem sending it is a warning, never a failure |
+| `manifest-path` | no | — | Path of the manifest when it is not in the working directory root |
 | `scan-mode` | no | `full` | `full` closes findings that disappeared (default branch only); `partial` only adds |
 | `wait` | no | `true` | Fail the step if SecurityFlow fails to process the results |
 

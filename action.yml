@@ -46,6 +46,17 @@ inputs:
       only to override. Only this branch changes the official state; fail-on compares other branches with it.
     required: false
     default: ""
+  manifest:
+    description: |
+      Repository manifest (.securityflow.yml / .yaml: tier, team, tags, internet_facing). auto (default) sends the file found in
+      the checkout together with the result, only on a run of the default branch (never on a pull request or another branch),
+      so SecurityFlow learns it without a git credential. off disables it. A problem sending it is a warning, never a failure.
+    required: false
+    default: auto
+  manifest-path:
+    description: Path of the manifest file when it is not in the working directory root (for example the checkout lives in a subfolder).
+    required: false
+    default: ""
 
 runs:
   using: docker
@@ -59,3 +70,5 @@ runs:
     SF_WAIT: ${{ inputs.wait }}
     SF_FAIL_ON: ${{ inputs.fail-on }}
     SF_DEFAULT_BRANCH: ${{ inputs.default-branch }}
+    SF_MANIFEST: ${{ inputs.manifest }}
+    SF_MANIFEST_PATH: ${{ inputs.manifest-path }}
