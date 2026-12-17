@@ -71,6 +71,20 @@ inputs:
     description: "true fails the step also when a category is skipped because its module is not enabled for your tenant."
     required: false
     default: "false"
+  container-image:
+    description: |
+      Reference of an image your pipeline already published (for example ghcr.io/acme/app:1.2.3). It is read straight from the
+      registry: nothing is built or run on the runner. Used by the container category, instead of container-image-tar.
+    required: false
+    default: ""
+  registry-username:
+    description: User for a private registry (read-only). Used with container-image.
+    required: false
+    default: ""
+  registry-password:
+    description: Read-only token for a private registry. Store it as a secret. Used with container-image.
+    required: false
+    default: ""
   container-image-tar:
     description: Path (inside the workspace) of an image you already built and saved with `docker save -o image.tar <image>`. Used by the container category.
     required: false
@@ -131,6 +145,9 @@ runs:
     SF_ON_ERROR: ${{ inputs.on-error }}
     SF_STRICT: ${{ inputs.strict }}
     SF_CONTAINER_IMAGE_TAR: ${{ inputs.container-image-tar }}
+    SF_CONTAINER_IMAGE: ${{ inputs.container-image }}
+    SF_REGISTRY_USERNAME: ${{ inputs.registry-username }}
+    SF_REGISTRY_PASSWORD: ${{ inputs.registry-password }}
     SF_SARIF_OUT: ${{ inputs.sarif-out }}
     SF_SBOM: ${{ inputs.sbom-format }}
     SF_LICENSE_ALLOWLIST: ${{ inputs.license-allowlist }}

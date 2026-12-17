@@ -56,14 +56,36 @@ jobs:
     with:
       securityflow-url: ${{ vars.SF_URL }}
       categories: sast,sca,secret,iac
-      dockerfile: Dockerfile # optional: builds it and adds the container scan
+      container-image: ghcr.io/acme/app:latest # optional: scans the image your deploy already published
     secrets:
       SF_API_KEY: ${{ secrets.SF_API_KEY }}
 ```
 
-The reusable workflow defaults to `on-error: warn`. If your image build needs private registries or build secrets, build it
-in your own job, `docker save -o image.tar <image>`, and call the action with `categories: ...,container` and
-`container-image-tar: image.tar`.
+The reusable workflow defaults to `on-error: warn`.
+
+### Container scanning
+
+Prefer the image your deploy pipeline already publishes: `container-image` (with `registry-username` and the secret
+`REGISTRY_PASSWORD`, a read-only token, for a private registry). Nothing is built or run on the runner.
+
+Without a published image, the reusable workflow can build one: `dockerfile`, plus `docker-target` and
+`docker-build-args` (one `NAME=value` per line) when needed. A build that needs a secret (a private package feed, for
+example) gets it through BuildKit, never through a build argument or a file in the context, which would leave it in an
+image layer:
+
+```dockerfile
+# Dockerfile
+RUN --mount=type=secret,id=sf_build_secret \
+    NUGET_TOKEN="$(cat /run/secrets/sf_build_secret)" dotnet restore
+```
+
+```yaml
+    secrets:
+      SF_API_KEY: ${{ secrets.SF_API_KEY }}
+      DOCKER_BUILD_SECRET: ${{ secrets.NUGET_TOKEN }}
+```
+
+With your own build job, `docker save -o image.tar <image>` and call the action with `container-image-tar: image.tar`.
 
 ## Inputs
 
@@ -75,6 +97,8 @@ in your own job, `docker save -o image.tar <image>`, and call the action with `c
 | `on-error` | `fail` | `warn` turns errors (scanner failure, upload refused, SecurityFlow unreachable) into a warning; the job summary lists what was not sent. A failed `fail-on` gate still fails |
 | `fail-on` | `none` | Fail when this run leaves findings at this severity or above (`critical`, `high`, `medium`, `low`). Default branch: **open** findings seen in the run; pull request: only **new** findings compared with the default branch (nothing from the PR is stored). Needs `wait: true` |
 | `scan-mode` | `full` | `full` closes findings that disappeared (default branch only, with safeguards); `partial` only adds, so fixed findings never close |
+| `container-image` | | Image already in a registry, for `container` (preferred: nothing is built) |
+| `registry-username`, `registry-password` | | Read-only registry credential for `container-image` (store the password as a secret) |
 | `container-image-tar` | | Image saved with `docker save`, for `container` |
 | `sarif-out` | | Directory where every result is also kept (required by `sbom`) |
 | `sbom-format` | `cyclonedx` | `cyclonedx` or `spdx-json` |
