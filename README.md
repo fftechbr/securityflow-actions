@@ -95,7 +95,7 @@ With your own build job, `docker save -o image.tar <image>` and call the action 
 | `api-key` | (required) | Ingestion API key (`ingest:sarif` scope) |
 | `categories` | `sast,sca,secret` | Sent: `sast`, `sca`, `secret`, `iac`, `container`, `shell`. Local only: `license`, `sbom` |
 | `on-error` | `fail` | `warn` turns errors (scanner failure, upload refused, SecurityFlow unreachable) into a warning; the job summary lists what was not sent. A failed `fail-on` gate still fails |
-| `fail-on` | `none` | Fail when this run leaves findings at this severity or above (`critical`, `high`, `medium`, `low`). Default branch: **open** findings seen in the run; pull request: only **new** findings compared with the default branch (nothing from the PR is stored). Needs `wait: true` |
+| `fail-on` | `none` | Fail when this run leaves findings at this severity or above (`critical`, `high`, `medium`, `low`). Suggested: start with `none`, then `high` once the baseline is clean; on a pull request it only blocks what the PR adds, and the job summary says why it failed. Default branch: **open** findings seen in the run; pull request: only **new** findings compared with the default branch (nothing from the PR is stored). Needs `wait: true` |
 | `scan-mode` | `full` | `full` closes findings that disappeared (default branch only, with safeguards); `partial` only adds, so fixed findings never close |
 | `container-image` | | Image already in a registry, for `container` (preferred: nothing is built) |
 | `registry-username`, `registry-password` | | Read-only registry credential for `container-image` (store the password as a secret) |
