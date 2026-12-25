@@ -149,8 +149,8 @@ runs:
     - id: scan
       shell: bash
       env:
-        # Fixed to the 1.5.0 digest so @v2 never changes under a customer; bump it in a v2.x release.
-        SF_IMAGE: ghcr.io/fftechbr/securityflow-scan:1.5.0@sha256:7488b4194316614dfeb29c1834a76b22daf3e7201f22936b7b8145128c0c39b1
+        # Fixed to the 1.6.0 digest so @v2 never changes under a customer; bump it in a v2.x release.
+        SF_IMAGE: ghcr.io/fftechbr/securityflow-scan:1.6.0@sha256:fd9806c76480682f5927442967ee359d707491e2f2c6655b47ebd913dcde18e0
         SF_URL: ${{ inputs.securityflow-url }}
         SF_API_KEY: ${{ inputs.api-key }}
         SF_CATEGORIES: ${{ inputs.categories }}
