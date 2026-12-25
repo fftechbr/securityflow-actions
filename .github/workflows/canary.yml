@@ -24,6 +24,7 @@ jobs:
           api-key: canary-not-a-real-key
           categories: sast,sca,secret,shell
           on-error: warn
+          sarif-out: canary.sarif
       - name: Check outputs
         env:
           RESULT: ${{ steps.scan.outputs.result }}
@@ -32,3 +33,5 @@ jobs:
           echo "result=$RESULT failed=$FAILED"
           test "$RESULT" = "error"
           test -n "$FAILED"
+          test -s "$GITHUB_STEP_SUMMARY" || { echo "job summary is empty"; exit 1; }
+          ls -l canary.sarif
