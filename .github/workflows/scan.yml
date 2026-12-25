@@ -1,0 +1,125 @@
+# Reusable workflow (#1936): a repository integrates with about ten lines (see README, "Reusable workflow").
+# Checks out the code with full history, optionally builds and saves an image for the container scan, and runs the
+# action. A build that needs private registries or build secrets belongs in your own job: build, `docker save`, then call
+# the action with container-image-tar.
+name: SecurityFlow scan (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      securityflow-url:
+        type: string
+        required: true
+      categories:
+        type: string
+        default: sast,sca,secret
+      scan-mode:
+        type: string
+        default: full
+      fail-on:
+        type: string
+        default: none
+      on-error:
+        type: string
+        default: warn
+      skip-dirs:
+        type: string
+        default: ""
+      container-image:
+        description: Image already published by your pipeline (preferred). Read from its registry; adds the container category.
+        type: string
+        default: ""
+      registry-username:
+        type: string
+        default: ""
+      dockerfile:
+        description: Fallback when there is no published image. Path of a Dockerfile to build and scan (adds the container category).
+        type: string
+        default: ""
+      docker-context:
+        type: string
+        default: "."
+      docker-target:
+        description: Build stage to build (docker build --target).
+        type: string
+        default: ""
+      docker-build-args:
+        description: One NAME=value per line (docker build --build-arg). Never put secrets here; use DOCKER_BUILD_SECRET.
+        type: string
+        default: ""
+      docker-secret-id:
+        description: Id under which DOCKER_BUILD_SECRET is mounted (RUN --mount=type=secret,id=<this>). Default sf_build_secret.
+        type: string
+        default: sf_build_secret
+      runs-on:
+        type: string
+        default: ubuntu-latest
+    secrets:
+      SF_API_KEY:
+        required: true
+      REGISTRY_PASSWORD:
+        description: Read-only token for a private registry, with container-image.
+        required: false
+      DOCKER_BUILD_SECRET:
+        description: Build secret (for example a package feed token) passed with BuildKit --secret, never written into the build context or an image layer.
+        required: false
+    outputs:
+      result:
+        description: ok, error or gate_failed
+        value: ${{ jobs.scan.outputs.result }}
+      batches:
+        description: JSON object with the batch id of each category sent
+        value: ${{ jobs.scan.outputs.batches }}
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ${{ inputs.runs-on }}
+    outputs:
+      result: ${{ steps.sf.outputs.result }}
+      batches: ${{ steps.sf.outputs.batches }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history, so secrets removed from the tree are still found
+      - name: Build the image for the container scan
+        id: image
+        if: inputs.dockerfile != '' && inputs.container-image == ''
+        # A failed build never stops the other scans: the container category is then reported as not sent.
+        continue-on-error: true
+        env:
+          DOCKERFILE: ${{ inputs.dockerfile }}
+          CONTEXT: ${{ inputs.docker-context }}
+          TARGET: ${{ inputs.docker-target }}
+          BUILD_ARGS: ${{ inputs.docker-build-args }}
+          SECRET_ID: ${{ inputs.docker-secret-id }}
+          DOCKER_BUILD_SECRET: ${{ secrets.DOCKER_BUILD_SECRET }}
+          DOCKER_BUILDKIT: "1"
+        run: |
+          set -euo pipefail
+          args=(-f "$DOCKERFILE" -t sf-scan-target:ci)
+          if [ -n "$TARGET" ]; then args+=(--target "$TARGET"); fi
+          while IFS= read -r line; do
+            if [ -n "$line" ]; then args+=(--build-arg "$line"); fi
+          done <<< "$BUILD_ARGS"
+          # BuildKit secret: mounted only during the RUN that asks for it, never in the context or a layer
+          if [ -n "$DOCKER_BUILD_SECRET" ]; then args+=(--secret "id=$SECRET_ID,env=DOCKER_BUILD_SECRET"); fi
+          docker build "${args[@]}" "$CONTEXT"
+          docker save -o sf-image.tar sf-scan-target:ci
+      - uses: fftechbr/securityflow-actions@v2
+        id: sf
+        with:
+          securityflow-url: ${{ inputs.securityflow-url }}
+          api-key: ${{ secrets.SF_API_KEY }}
+          categories: ${{ (inputs.container-image != '' || inputs.dockerfile != '') && format('{0},container', inputs.categories) || inputs.categories }}
+          container-image: ${{ inputs.container-image }}
+          registry-username: ${{ inputs.registry-username }}
+          registry-password: ${{ secrets.REGISTRY_PASSWORD }}
+          # with a failed build the file is missing and the container category is reported as not sent
+          container-image-tar: ${{ inputs.container-image == '' && inputs.dockerfile != '' && 'sf-image.tar' || '' }}
+          scan-mode: ${{ inputs.scan-mode }}
+          fail-on: ${{ inputs.fail-on }}
+          on-error: ${{ inputs.on-error }}
+          skip-dirs: ${{ inputs.skip-dirs }}

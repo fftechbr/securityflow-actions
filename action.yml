@@ -1,5 +1,5 @@
 name: SecurityFlow scan
-description: Run SAST, SCA and secret scanning in your own CI and send the results to SecurityFlow.
+description: Run SAST, SCA, secrets, IaC, container, shell, license and SBOM scanning in your own CI and send the results to SecurityFlow.
 author: SecurityFlow
 branding:
   icon: shield
@@ -13,7 +13,10 @@ inputs:
     description: SecurityFlow ingestion API key with the ingest:sarif scope. Store it as a secret.
     required: true
   categories:
-    description: Comma-separated list of scans to run (sast, sca, secret). Ignored when sarif-files is set.
+    description: |
+      Comma-separated list of scans to run. Sent to SecurityFlow: sast, sca, secret, iac, container (needs
+      container-image-tar), shell. Local only (nothing is sent): license (needs license-allowlist) and sbom (needs sarif-out).
+      Ignored when sarif-files is set.
     required: false
     default: sast,sca,secret
   sarif-files:
@@ -57,18 +60,125 @@ inputs:
     description: Path of the manifest file when it is not in the working directory root (for example the checkout lives in a subfolder).
     required: false
     default: ""
+  on-error:
+    description: |
+      fail (default) fails the step on any error (scanner failure, upload refused, SecurityFlow unreachable). warn only warns,
+      so a SecurityFlow problem never breaks your pipeline; the job summary says what was not sent. A failed fail-on gate
+      still fails the step: that is your policy, not an error.
+    required: false
+    default: fail
+  strict:
+    description: "true fails the step also when a category is skipped because its module is not enabled for your tenant."
+    required: false
+    default: "false"
+  container-image:
+    description: |
+      Reference of an image your pipeline already published (for example ghcr.io/acme/app:1.2.3). It is read straight from the
+      registry: nothing is built or run on the runner. Used by the container category, instead of container-image-tar.
+    required: false
+    default: ""
+  registry-username:
+    description: User for a private registry (read-only). Used with container-image.
+    required: false
+    default: ""
+  registry-password:
+    description: Read-only token for a private registry. Store it as a secret. Used with container-image.
+    required: false
+    default: ""
+  container-image-tar:
+    description: Path (inside the workspace) of an image you already built and saved with `docker save -o image.tar <image>`. Used by the container category.
+    required: false
+    default: ""
+  sarif-out:
+    description: Directory (inside the workspace) where every result is also kept, for example to upload as an artifact. Required by sbom.
+    required: false
+    default: ""
+  sbom-format:
+    description: cyclonedx (default) or spdx-json. Used by the sbom category.
+    required: false
+    default: cyclonedx
+  license-allowlist:
+    description: Path of a file with the allowed licenses, one SPDX id per line. Used by the license category.
+    required: false
+    default: ""
+  license-fail:
+    description: "true fails the step when a component's license is outside the allowlist."
+    required: false
+    default: "false"
+  skip-dirs:
+    description: Comma-separated directories every scanner skips (for example vendor,node_modules,test/fixtures).
+    required: false
+    default: ""
+  sca-scanners:
+    description: vuln (default) or vuln,misconfig.
+    required: false
+    default: ""
+
+outputs:
+  batches:
+    value: ${{ steps.scan.outputs.batches }}
+    description: JSON object with the SecurityFlow batch id of each category sent, for example {"sast":"<id>","sca":"<id>"}.
+  created:
+    value: ${{ steps.scan.outputs.created }}
+    description: New findings, summed over the categories.
+  updated:
+    value: ${{ steps.scan.outputs.updated }}
+    description: Findings seen again, summed over the categories.
+  closed:
+    value: ${{ steps.scan.outputs.closed }}
+    description: Findings closed by this run, summed over the categories.
+  failed:
+    value: ${{ steps.scan.outputs.failed }}
+    description: Comma-separated categories that were not sent because of an error (empty when all went through).
+  result:
+    value: ${{ steps.scan.outputs.result }}
+    description: ok, error (something was not sent) or gate_failed (fail-on blocked the run).
 
 runs:
-  using: docker
-  image: docker://ghcr.io/fftechbr/securityflow-scan:1
-  env:
-    SF_URL: ${{ inputs.securityflow-url }}
-    SF_API_KEY: ${{ inputs.api-key }}
-    SF_CATEGORIES: ${{ inputs.categories }}
-    SF_SARIF_FILES: ${{ inputs.sarif-files }}
-    SF_SCAN_MODE: ${{ inputs.scan-mode }}
-    SF_WAIT: ${{ inputs.wait }}
-    SF_FAIL_ON: ${{ inputs.fail-on }}
-    SF_DEFAULT_BRANCH: ${{ inputs.default-branch }}
-    SF_MANIFEST: ${{ inputs.manifest }}
-    SF_MANIFEST_PATH: ${{ inputs.manifest-path }}
+  # Composite, not a docker action: a docker action always runs the image as its own USER (65532), which
+  # cannot write the runner's GITHUB_OUTPUT and GITHUB_STEP_SUMMARY files (owned by the runner user). Running
+  # the same pinned image with --user set to the runner's uid keeps outputs, the job summary and git
+  # ownership checks working, without changing the image used by GitLab, Bitbucket and Azure.
+  using: composite
+  steps:
+    - id: scan
+      shell: bash
+      env:
+        # Fixed to the 1.5.0 digest so @v2 never changes under a customer; bump it in a v2.x release.
+        SF_IMAGE: ghcr.io/fftechbr/securityflow-scan:1.5.0@sha256:7488b4194316614dfeb29c1834a76b22daf3e7201f22936b7b8145128c0c39b1
+        SF_URL: ${{ inputs.securityflow-url }}
+        SF_API_KEY: ${{ inputs.api-key }}
+        SF_CATEGORIES: ${{ inputs.categories }}
+        SF_SARIF_FILES: ${{ inputs.sarif-files }}
+        SF_SCAN_MODE: ${{ inputs.scan-mode }}
+        SF_WAIT: ${{ inputs.wait }}
+        SF_FAIL_ON: ${{ inputs.fail-on }}
+        SF_DEFAULT_BRANCH: ${{ inputs.default-branch }}
+        SF_MANIFEST: ${{ inputs.manifest }}
+        SF_MANIFEST_PATH: ${{ inputs.manifest-path }}
+        SF_ON_ERROR: ${{ inputs.on-error }}
+        SF_STRICT: ${{ inputs.strict }}
+        SF_CONTAINER_IMAGE_TAR: ${{ inputs.container-image-tar }}
+        SF_CONTAINER_IMAGE: ${{ inputs.container-image }}
+        SF_REGISTRY_USERNAME: ${{ inputs.registry-username }}
+        SF_REGISTRY_PASSWORD: ${{ inputs.registry-password }}
+        SF_SARIF_OUT: ${{ inputs.sarif-out }}
+        SF_SBOM: ${{ inputs.sbom-format }}
+        SF_LICENSE_ALLOWLIST: ${{ inputs.license-allowlist }}
+        SF_LICENSE_FAIL: ${{ inputs.license-fail }}
+        SF_SKIP_DIRS: ${{ inputs.skip-dirs }}
+        SF_SCA_SCANNERS: ${{ inputs.sca-scanners }}
+      run: |
+        set -euo pipefail
+        args=()
+        # Pass variables by name only (-e NAME), so multi-line values such as SF_SARIF_FILES survive.
+        while IFS= read -r name; do args+=(-e "$name"); done < <(compgen -e | grep -E '^(SF_|GITHUB_|RUNNER_|ACTIONS_)' | grep -v '^SF_IMAGE$')
+        # The runner's file-command and event files live under RUNNER_TEMP; mount it at the same path so the
+        # paths in GITHUB_OUTPUT, GITHUB_STEP_SUMMARY and GITHUB_EVENT_PATH stay valid inside the container.
+        docker run --rm \
+          --user "$(id -u):$(id -g)" \
+          -e HOME=/tmp -e CI=true -e GITHUB_ACTIONS=true \
+          "${args[@]}" \
+          -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" -w "$GITHUB_WORKSPACE" \
+          -v "$RUNNER_TEMP:$RUNNER_TEMP" \
+          "$SF_IMAGE"
