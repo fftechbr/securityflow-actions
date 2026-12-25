@@ -151,7 +151,7 @@ Pull request runs are accepted and recorded but do not change the official findi
 
 ## Requirements
 
-- Linux runners (this is a container action).
+- Linux runners with Docker (the action runs the scanner image with `docker run`, as the runner user). GitHub-hosted `ubuntu-*` runners have it.
 - Outbound access to your SecurityFlow URL and to `ghcr.io`. Trivy downloads its vulnerability database on each run.
 
 ## License
