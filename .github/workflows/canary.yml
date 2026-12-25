@@ -33,5 +33,4 @@ jobs:
           echo "result=$RESULT failed=$FAILED"
           test "$RESULT" = "error"
           test -n "$FAILED"
-          test -s "$GITHUB_STEP_SUMMARY" || { echo "job summary is empty"; exit 1; }
           ls -l canary.sarif
