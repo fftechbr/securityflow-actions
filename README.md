@@ -93,7 +93,7 @@ With your own build job, `docker save -o image.tar <image>` and call the action 
 |---|---|---|
 | `securityflow-url` | (required) | Base URL of your SecurityFlow instance |
 | `api-key` | (required) | Ingestion API key (`ingest:sarif` scope) |
-| `categories` | `sast,sca,secret` | Sent: `sast`, `sca`, `secret`, `iac`, `container`, `shell`. Local only: `license`, `sbom` |
+| `categories` | `sast,sca,secret` | Sent: `sast`, `sca`, `secret`, `iac`, `container`, `shell`, `license`. Local only: `sbom` |
 | `on-error` | `fail` | `warn` turns errors (scanner failure, upload refused, SecurityFlow unreachable) into a warning; the job summary lists what was not sent. A failed `fail-on` gate still fails |
 | `fail-on` | `none` | Fail when this run leaves findings at this severity or above (`critical`, `high`, `medium`, `low`). Suggested: start with `none`, then `high` once the baseline is clean; on a pull request it only blocks what the PR adds, and the job summary says why it failed. Default branch: **open** findings seen in the run; pull request: only **new** findings compared with the default branch (nothing from the PR is stored). Needs `wait: true` |
 | `scan-mode` | `full` | `full` closes findings that disappeared (default branch only, with safeguards); `partial` only adds, so fixed findings never close |
@@ -104,6 +104,7 @@ With your own build job, `docker save -o image.tar <image>` and call the action 
 | `sbom-format` | `cyclonedx` | `cyclonedx` or `spdx-json` |
 | `license-allowlist` | | File with allowed SPDX ids, one per line, for `license` |
 | `license-fail` | `false` | Fail when a license is outside the allowlist |
+| `license-send` | `true` | `false` keeps the license check local only. By default the violations become license findings in SecurityFlow (Compliance page) |
 | `skip-dirs` | | Directories every scanner skips, comma-separated |
 | `sca-scanners` | `vuln` | `vuln` or `vuln,misconfig` |
 | `strict` | `false` | Also fail when a category is skipped because its module is not enabled |
