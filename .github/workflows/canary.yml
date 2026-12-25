@@ -1,0 +1,34 @@
+name: canary
+
+# Runs the action from this checkout against a URL that does not resolve, so nothing is sent anywhere.
+# It proves the pinned image starts, the scanners run, and on-error: warn reports the failure in the
+# outputs instead of failing the job. Ingestion itself is covered by the platform's end-to-end tests.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: scan
+        uses: ./
+        with:
+          securityflow-url: https://securityflow.invalid
+          api-key: canary-not-a-real-key
+          categories: sast,sca,secret,shell
+          on-error: warn
+      - name: Check outputs
+        env:
+          RESULT: ${{ steps.scan.outputs.result }}
+          FAILED: ${{ steps.scan.outputs.failed }}
+        run: |
+          echo "result=$RESULT failed=$FAILED"
+          test "$RESULT" = "error"
+          test -n "$FAILED"
