@@ -15,7 +15,8 @@ inputs:
   categories:
     description: |
       Comma-separated list of scans to run. Sent to SecurityFlow: sast, sca, secret, iac, container (needs
-      container-image-tar), shell. Local only (nothing is sent): license (needs license-allowlist) and sbom (needs sarif-out).
+      container-image-tar), shell, license (needs license-allowlist; its violations become license findings, see
+      license-send). Local only (nothing is sent): sbom (needs sarif-out).
       Ignored when sarif-files is set.
     required: false
     default: sast,sca,secret
@@ -105,6 +106,10 @@ inputs:
     description: "true fails the step when a component's license is outside the allowlist."
     required: false
     default: "false"
+  license-send:
+    description: "false keeps the license check local only, as in v2.0.0. By default its violations are sent to SecurityFlow as license findings."
+    required: false
+    default: "true"
   skip-dirs:
     description: Comma-separated directories every scanner skips (for example vendor,node_modules,test/fixtures).
     required: false
@@ -144,8 +149,8 @@ runs:
     - id: scan
       shell: bash
       env:
-        # Fixed to the 1.5.0 digest so @v2 never changes under a customer; bump it in a v2.x release.
-        SF_IMAGE: ghcr.io/fftechbr/securityflow-scan:1.5.0@sha256:7488b4194316614dfeb29c1834a76b22daf3e7201f22936b7b8145128c0c39b1
+        # Fixed to the 1.6.0 digest so @v2 never changes under a customer; bump it in a v2.x release.
+        SF_IMAGE: ghcr.io/fftechbr/securityflow-scan:1.6.0@sha256:fd9806c76480682f5927442967ee359d707491e2f2c6655b47ebd913dcde18e0
         SF_URL: ${{ inputs.securityflow-url }}
         SF_API_KEY: ${{ inputs.api-key }}
         SF_CATEGORIES: ${{ inputs.categories }}
@@ -166,6 +171,7 @@ runs:
         SF_SBOM: ${{ inputs.sbom-format }}
         SF_LICENSE_ALLOWLIST: ${{ inputs.license-allowlist }}
         SF_LICENSE_FAIL: ${{ inputs.license-fail }}
+        SF_LICENSE_SEND: ${{ inputs.license-send }}
         SF_SKIP_DIRS: ${{ inputs.skip-dirs }}
         SF_SCA_SCANNERS: ${{ inputs.sca-scanners }}
       run: |
